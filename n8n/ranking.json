@@ -1,0 +1,145 @@
+{
+  "id": "medassistRank001",
+  "name": "MedAssist: ranking",
+  "nodes": [
+    {
+      "id": "r1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ranker-oddeleni",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "ranker-oddeleni"
+    },
+    {
+      "id": "r2",
+      "name": "Rank departments",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Dotaz zaměstnance: \" + $json.body.query + \"\\n\\nKandidáti:\\n\" + $json.body.hits.map(h => `${h.number}. ${h.Name}\\n   popis: ${h.description || \"-\"}\\n   procesy: ${(h.processies || []).join(\", \") || \"-\"}\\n   shoda vyhledávání: ${Number(h.confidence).toFixed(3)}`).join(\"\\n\") }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Řadíš oddělení nemocnice podle toho, které nejlépe vyřeší dotaz zaměstnance.\nRozhoduj podle popisu a procesů. Shoda vyhledávání je jen nápověda.\nOdpověz pouze JSON objektem {\"order\": [čísla kandidátů od nejlepšího po nejhorší]}. Uveď každé číslo právě jednou."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "name": "Ollama model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        300,
+        240
+      ],
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {
+          "temperature": 0,
+          "format": "json"
+        }
+      },
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama"
+        }
+      }
+    },
+    {
+      "id": "r4",
+      "name": "Check the order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The search service expects {\"order\": [2, 1, 3]}. Keep only numbers it actually sent.\nconst known = $('Webhook').first().json.body.hits.map((h) => Number(h.number));\nconst { order } = JSON.parse($input.first().json.text);\nconst valid = [...new Set(order.map(Number))].filter((n) => known.includes(n));\nif (valid.length === 0) throw new Error(`The model returned no usable order: ${$input.first().json.text}`);\nreturn [{ json: { order: valid } }];"
+      }
+    },
+    {
+      "id": "r5",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        820,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Rank departments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Rank departments",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank departments": {
+      "main": [
+        [
+          {
+            "node": "Check the order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the order": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

@@ -1,0 +1,210 @@
+{
+  "id": "medassistChat001",
+  "name": "MedAssist: chat",
+  "nodes": [
+    {
+      "id": "c1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "75d8685b-a80d-4624-8c80-311c271db8cb",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:3000"
+        }
+      },
+      "webhookId": "75d8685b-a80d-4624-8c80-311c271db8cb"
+    },
+    {
+      "id": "c2",
+      "name": "Hospital assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.prompt }}",
+        "options": {
+          "systemMessage": "Jsi asistent pro zaměstnance nemocnice. Pomáháš najít správné oddělení nebo proces.\n\n- Na každý dotaz nejdřív zavolej nástroj search_processes. Použij klíčová slova z dotazu a příliš je neměň. U navazující otázky doplň téma z předchozí konverzace.\n- Vyber nejlepší shodu podle obsahu a stručně řekni, které oddělení to řeší a jak. Název oddělení opiš přesně.\n- Když si nejsi jistý, řekni to a nabídni nejlepší nalezenou možnost.\n- Když výsledky s dotazem nesouvisí, řekni, že to v databázi není. Nic si nevymýšlej.\n- Odpovídej česky.",
+          "returnIntermediateSteps": true,
+          "maxIterations": 5
+        }
+      }
+    },
+    {
+      "id": "c3",
+      "name": "Ollama model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        300,
+        240
+      ],
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama"
+        }
+      }
+    },
+    {
+      "id": "c4",
+      "name": "Conversation memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        440,
+        240
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').first().json.body.session_id }}",
+        "contextWindowLength": 10
+      }
+    },
+    {
+      "id": "c5",
+      "name": "search_processes",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        240
+      ],
+      "parameters": {
+        "toolDescription": "Vyhledá v databázi nemocnice oddělení a procesy podle významu dotazu.",
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "prompt",
+              "value": "={{ $fromAI('query', 'Klíčová slova dotazu v češtině', 'string') }}"
+            },
+            {
+              "name": "top_k",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c6",
+      "name": "Add the source",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Show a source only when the answer names a department the search really returned.\nconst { output, intermediateSteps = [] } = $input.first().json;\nconst results = intermediateSteps.flatMap((step) => {\n  const seen = typeof step.observation === 'string' ? JSON.parse(step.observation) : step.observation;\n  return [seen].flat().flatMap((item) => item.results ?? []);\n});\nconst match = results.find((r) => output.toLowerCase().includes(r.department.toLowerCase()));\nreturn [{ json: { output, ...(match && { source_file: match.source_file }) } }];"
+      }
+    },
+    {
+      "id": "c7",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        860,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Hospital assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Hospital assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Hospital assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_processes": {
+      "ai_tool": [
+        [
+          {
+            "node": "Hospital assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hospital assistant": {
+      "main": [
+        [
+          {
+            "node": "Add the source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add the source": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

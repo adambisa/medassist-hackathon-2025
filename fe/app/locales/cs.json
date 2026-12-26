@@ -1,0 +1,20 @@
+{
+  "chat": {
+    "title": "Četujte s asistentem",
+    "placeholder": "Vaše otázka jde sem...",
+    "speechToText": "Komunikace pomocí hlasu",
+    "loading": "Přemýšlím..."
+  },
+
+  "navigation": {
+    "chat": "Čet",
+    "documents": "Dokumenty",
+    "settings": "Nastavení"
+  },
+
+  "documents": {
+    "updated-at": "Naposledy aktualizováno: {date}",
+    "size": "Velikost: {size} MB",
+    "created-at": "Vytvořeno: {date}"
+  }
+}
