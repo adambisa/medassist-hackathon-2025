@@ -9,7 +9,9 @@ Built by a team for the MedAssist challenge at Hack jak Brno, 28 to 30 November 
 | `fe/` | Chat app: Nuxt, Supabase login, text-to-speech, Czech and English | [filipcodes](https://github.com/filipcodes) |
 | `be/` | Search service: FastAPI, sentence embeddings, InterSystems IRIS vector database | [Jakkap](https://github.com/Jakkap) |
 | `data/` | Data cleaning scripts | [Igor-Lacko](https://github.com/Igor-Lacko) |
-| `n8n/` | Chat and ranking workflows, [rebuilt in 2026](n8n/README.md) | The originals ran on n8n Cloud and are lost |
+| `n8n/` | Chat and ranking workflows, [rebuilt in 2026](n8n/README.md) | None. The originals ran on n8n Cloud and are lost |
+
+[Adam Bisa](https://github.com/adambisa) built the original n8n chat agent at the hackathon.
 
 ## How it fits together
 
